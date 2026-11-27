@@ -165,7 +165,7 @@ def detail(kurz, teraz):
     for m in prvy.get("modules") or []:
         karta = (m.get("eso9") or {}).get("stock_card")
         if m.get("type") == 0 and karta:
-            vstupenky.append({"id": karta, "cena": m.get("price_with_vat") or m.get("price")})
+            vstupenky.append({"id": karta, "cena": m.get("price_with_vat") or m.get("price"), "bez_dph": m.get("price")})
     if not vstupenky:
         return None
     lektori = [l.get("person") or {} for l in tr.get("lecturers") or []]
@@ -183,6 +183,7 @@ def detail(kurz, teraz):
         "lektor": ", ".join(meno_lektora(p) for p in lektori[:2] if p),
         "foto": next((p.get("photo") for p in lektori if p.get("photo")), None),
         "vstupenky": vstupenky,
+        "bez_dph": min((v["bez_dph"] for v in vstupenky if v["bez_dph"] is not None), default=None),
         "okruh": kurz["hlavny"],
     }
 
@@ -286,80 +287,176 @@ def hladko(img, box, kresli, q=4):
     img.alpha_composite(vrstva.resize((w, h), Image.LANCZOS), (x0 - 2, y0 - 2))
 
 
+def cenovy_label(img, k, sablona):
+    c = sablona.get("cenovy_label") or {}
+    cena = k.get("bez_dph")
+    if cena is None or float(cena) not in [float(x) for x in c.get("ceny_bez_dph", [])]:
+        return
+    w = img.width
+    d = ImageDraw.Draw(img)
+    fc = pismo(sablona, "tucne", c["velkost"])
+    fm = pismo(sablona, "normal", c["velkost_male"])
+    hlavny = f"{float(cena):g} €".replace(".", ",")
+    vedlajsi = c["text_male"]
+    medzera = c["medzera"]
+    sirka = c["odsadenie_vlavo"] + int(d.textlength(hlavny, font=fc)) + medzera + int(d.textlength(vedlajsi, font=fm)) + c["odsadenie_vpravo"]
+    vyska = c["vyska"]
+    x0, y0 = w - sirka, c["y"]
+    q = 4
+    r = vyska * q // 2
+
+    def tvar(posun=0):
+        m = Image.new("L", (sirka * q + r, vyska * q), 0)
+        ImageDraw.Draw(m).rounded_rectangle((posun * q, 0, sirka * q + r, vyska * q - 1), radius=r, fill=255)
+        return m
+
+    plna = tvar()
+    vnutro = tvar(c["linka"])
+    prechod = Image.new("RGBA", plna.size)
+    zac, kon = Image.new("RGBA", (1, 1), c["farba_zaciatok"]).getpixel((0, 0)), Image.new("RGBA", (1, 1), c["farba_koniec"]).getpixel((0, 0))
+    pd = ImageDraw.Draw(prechod)
+    for x in range(plna.width):
+        t = x / max(1, plna.width - 1)
+        pd.line((x, 0, x, plna.height), fill=tuple(round(zac[i] + (kon[i] - zac[i]) * t) for i in range(4)))
+    vrstva = Image.new("RGBA", plna.size, (0, 0, 0, 0))
+    vrstva.paste(Image.new("RGBA", plna.size, c["farba_linka"]), (0, 0), plna)
+    vrstva.paste(prechod, (0, 0), vnutro)
+    vrstva = vrstva.resize((plna.width // q, vyska), Image.LANCZOS)
+
+    tien = Image.new("L", (w, img.height), 0)
+    ImageDraw.Draw(tien).rounded_rectangle((x0, y0 + c["tien_posun"], w + vyska, y0 + vyska + c["tien_posun"]), radius=vyska // 2, fill=c["tien_sila"])
+    tien = tien.filter(ImageFilter.GaussianBlur(c["tien_rozmazanie"]))
+    img.paste(Image.new("RGBA", img.size, c["tien_farba"]), (0, 0), tien)
+    img.alpha_composite(vrstva.crop((0, 0, sirka, vyska)), (x0, y0))
+
+    stred = y0 + vyska // 2
+    tx = x0 + c["odsadenie_vlavo"]
+    d.text((tx, stred + c["velkost"] * 0.36), hlavny, font=fc, fill=c["farba_text"], anchor="ls")
+    tx += int(d.textlength(hlavny, font=fc)) + medzera
+    d.text((tx, stred + c["velkost"] * 0.36), vedlajsi, font=fm, fill=c["farba_male"], anchor="ls")
+
+
+def kratky_nazov(nazov, minimum):
+    casti = re.split(r"\s[–-]\s", nazov, maxsplit=1)
+    return casti[0].strip() if len(casti) > 1 and len(casti[0].strip()) >= minimum else nazov
+
+
+def zalom_nazov(d, text, font, sirka):
+    text = re.sub(r"(\d\.)\s(?=\d)", "\\1\u00a0", text)
+    return [r.replace("\u00a0", " ") for r in zalom(d, text, font, sirka)]
+
+
+def je_silueta(foto_id, cache):
+    cesta = os.path.join(cache, f"{foto_id}.png")
+    if not os.path.exists(cesta):
+        return False
+    im = Image.open(cesta).convert("RGB").resize((64, 64))
+    px = list(im.getdata())
+    return sum(1 for r, g, b in px if max(r, g, b) - min(r, g, b) > 18) / len(px) < 0.02
+
+
+def iniciala_kruh(meno, priemer, okraj, sablona, farby):
+    casti = [c for c in re.sub(r",.*$", "", meno).split() if not c.endswith(".")]
+    pismena = "".join(c[0] for c in casti[-2:]).upper() or "PV"
+    q = 4
+    vonkajsi = priemer + 2 * okraj
+    tien = 24
+    velky = Image.new("RGBA", (vonkajsi * q, vonkajsi * q), (0, 0, 0, 0))
+    dd = ImageDraw.Draw(velky)
+    dd.ellipse((0, 0, vonkajsi * q - 1, vonkajsi * q - 1), fill="#ffffff")
+    dd.ellipse((okraj * q, okraj * q, (okraj + priemer) * q - 1, (okraj + priemer) * q - 1), fill=farby["iniciala_vypln"])
+    maly = velky.resize((vonkajsi, vonkajsi), Image.LANCZOS)
+    ImageDraw.Draw(maly).text((vonkajsi // 2, vonkajsi // 2), pismena, font=pismo(sablona, "tucne", int(priemer * 0.34)), fill=farby["iniciala_text"], anchor="mm")
+    out = Image.new("RGBA", (vonkajsi + 2 * tien, vonkajsi + 2 * tien), (0, 0, 0, 0))
+    st = Image.new("L", out.size, 0)
+    ImageDraw.Draw(st).ellipse((tien, tien + 6, tien + vonkajsi, tien + vonkajsi + 6), fill=60)
+    st = st.filter(ImageFilter.GaussianBlur(10))
+    out.paste(Image.new("RGBA", out.size, (0, 0, 0, 255)), (0, 0), st)
+    out.alpha_composite(maly, (tien, tien))
+    return out, tien
+
+
 def vyrenderuj(k, sablona, cache):
     img = pozadie(sablona, k["okruh"])
     d = ImageDraw.Draw(img)
-    p = sablona["prvky"]
+    w = img.width
+    r = sablona["rozlozenie"]
     f = sablona["farby"]
     t = sablona["texty"]
 
-    lg = logo(sablona)
-    if lg:
-        img.alpha_composite(lg, (sablona["logo"]["x"], sablona["logo"]["y"]))
-
-    s = p["stitok"]
-    fs = pismo(sablona, "normal", s["velkost"])
-    text = t[k["format"]]
-    v = s["vyska"]
-    sirka = int(v * 0.42 + v * 0.55 + 14 + d.textlength(text, font=fs) + v * 0.5)
-    r = int(v * 0.27)
-    cx, cy = s["x"] + int(v * 0.5), s["y"] + v // 2
-
-    def stitok(dd, q, o):
-        dd.rounded_rectangle((o, o, o + sirka * q, o + v * q), radius=v * q // 2, fill=f["stitok_vypln"], outline=f["stitok_okraj"], width=2 * q)
-        sx, sy = o + (cx - s["x"]) * q, o + (cy - s["y"]) * q
-        dd.ellipse((sx - r * q, sy - r * q, sx + r * q, sy + r * q), fill=f["tlacidlo"])
-        dd.polygon([(sx - r * q * 0.3, sy - r * q * 0.45), (sx - r * q * 0.3, sy + r * q * 0.45), (sx + r * q * 0.5, sy)], fill="#ffffff")
-
-    hladko(img, (s["x"], s["y"], s["x"] + sirka, s["y"] + v), stitok)
-    d.text((cx + r + 14, cy), text, font=fs, fill=f["text"], anchor="lm")
-
-    s = p["okruh"]
-    nazov_okruhu = sablona["nazvy_okruhov"].get(k["okruh"], "")
-    if nazov_okruhu:
-        d.text((s["x"], s["y"]), nazov_okruhu, font=pismo(sablona, "tucne", s["velkost"]), fill=f["akcent"])
-
-    n = p["nazov"]
-    velkost = n["velkost_max"]
+    n = r["nazov"]
+    text = kratky_nazov(k["nazov"], n["skratit_od_znakov"])
+    velkost = n["velkost"]
     while True:
         fn = pismo(sablona, "tucne", velkost)
-        riadky = zalom(d, k["nazov"], fn, n["sirka"])
-        if len(riadky) <= n["max_riadkov"] or velkost <= n["velkost_min"]:
+        riadky = zalom_nazov(d, text, fn, n["sirka"])
+        vyska_riadku = int(velkost * n["riadkovanie"])
+        if len(riadky) * vyska_riadku <= n["vyska"] or velkost <= n["velkost_min"]:
             break
         velkost -= 2
-    if len(riadky) > n["max_riadkov"]:
-        riadky = riadky[:n["max_riadkov"]]
+    while len(riadky) * vyska_riadku > n["vyska"] and len(riadky) > 1:
+        riadky = riadky[:-1]
         riadky[-1] = riadky[-1].rstrip(",;:") + "…"
-    y = n["y"] if nazov_okruhu else p["okruh"]["y"]
+    y = n["y"] + (n["vyska"] - len(riadky) * vyska_riadku) // 2
     for riadok in riadky:
-        d.text((n["x"], y), riadok, font=fn, fill=f["text"])
-        y += int(velkost * n["riadkovanie"])
+        d.text((w // 2, y + vyska_riadku // 2), riadok, font=fn, fill=f["text"], anchor="mm")
+        y += vyska_riadku
 
-    s = p["lektor"]
+    fo = r["foto"]
+    karta_y = r["karta"]["y"]
+    kruh = None
     if k["lektor"]:
-        tx = s["x"]
         if k["foto"]:
-            vysledok = foto_kruh(k["foto"], s["priemer"], s["okraj"], cache)
-            if vysledok:
-                kruh, tien = vysledok
-                img.alpha_composite(kruh, (s["x"] - tien, s["y"] - tien))
-                tx = s["text_x"]
-        stred = s["y"] + s["okraj"] + s["priemer"] // 2
-        d.text((tx, stred - 30), t["skoli"], font=pismo(sablona, "tucne", 18), fill=f["akcent"], anchor="ls")
-        fl = pismo(sablona, "tucne", s["velkost"])
-        d.text((tx, stred + 18), skrat(d, k["lektor"], fl, s["sirka"] - (tx - s["x"])), font=fl, fill=f["text"], anchor="ls")
+            kruh = foto_kruh(k["foto"], fo["priemer"], fo["okraj"], cache)
+            if kruh and je_silueta(k["foto"], cache):
+                kruh = None
+        if not kruh:
+            kruh = iniciala_kruh(k["lektor"], fo["priemer"], fo["okraj"], sablona, f)
+        obr, tien = kruh
+        img.alpha_composite(obr, (w // 2 - (fo["priemer"] + 2 * fo["okraj"]) // 2 - tien, fo["y"] - tien))
+    else:
+        karta_y = r["karta"]["y_bez_lektora"]
 
-    d.line((p["datum"]["x"], p["ciara"]["y"], sablona["rozmer"][0] - p["datum"]["x"], p["ciara"]["y"]), fill=f["ciara"], width=2)
+    c = r["karta"]
+    ff = pismo(sablona, "normal", c["velkost_format"])
+    fl = pismo(sablona, "tucne", c["velkost_lektor"])
+    fd = pismo(sablona, "tucne", c["velkost_datum"])
+    format_text = t[k["format"]]
+    lektor = skrat(d, k["lektor"], fl, c["max_sirka"] - 2 * c["odsadenie_x"]) if k["lektor"] else ""
+    ikona = c["velkost_format"]
+    sirka_formatu = ikona + 12 + d.textlength(format_text, font=ff)
+    obsah = max(sirka_formatu, d.textlength(lektor, font=fl) if lektor else 0, d.textlength(k["datum"], font=fd))
+    sirka = int(max(c["min_sirka"], obsah + 2 * c["odsadenie_x"]))
+    riadky_karty = [("f", c["velkost_format"])] + ([("l", c["velkost_lektor"])] if lektor else []) + [("d", c["velkost_datum"])]
+    vyska = c["odsadenie_hore"] + c["odsadenie_dole"] + sum(int(v * c["riadkovanie"]) for _, v in riadky_karty)
+    x0 = w // 2 - sirka // 2
+    tien = Image.new("L", img.size, 0)
+    ImageDraw.Draw(tien).rounded_rectangle((x0, karta_y + 12, x0 + sirka, karta_y + vyska + 12), radius=c["zaoblenie"], fill=c["tien_sila"])
+    tien = tien.filter(ImageFilter.GaussianBlur(18))
+    img.paste(Image.new("RGBA", img.size, c["tien_farba"]), (0, 0), tien)
+    hladko(img, (x0, karta_y, x0 + sirka, karta_y + vyska), lambda dd, q, o: dd.rounded_rectangle((o, o, o + sirka * q, o + vyska * q), radius=c["zaoblenie"] * q, fill="#ffffff", outline=c["okraj"], width=3 * q))
 
-    s = p["datum"]
-    d.text((s["x"], s["y"]), k["datum"], font=pismo(sablona, "tucne", s["velkost"]), fill=f["text"])
-    s = p["poznamka"]
-    poznamka = t["poznamka_online"] if k["format"] == "online" else t["poznamka_ine"]
-    d.text((s["x"], s["y"]), poznamka, font=pismo(sablona, "normal", s["velkost"]), fill=f["seda"])
+    y = karta_y + c["odsadenie_hore"]
+    for druh, v in riadky_karty:
+        stred = y + int(v * c["riadkovanie"]) // 2
+        if druh == "f":
+            x = w // 2 - int(sirka_formatu) // 2
+            rr = ikona // 2
 
-    s = p["tlacidlo"]
-    hladko(img, (s["x"], s["y"], s["x"] + s["sirka"], s["y"] + s["vyska"]), lambda dd, q, o: dd.rounded_rectangle((o, o, o + s["sirka"] * q, o + s["vyska"] * q), radius=8 * q, fill=f["tlacidlo"]))
-    d.text((s["x"] + s["sirka"] // 2, s["y"] + s["vyska"] // 2), s["text"], font=pismo(sablona, "tucne", s["velkost"]), fill="#ffffff", anchor="mm")
+            def play(dd, q, o, rr=rr):
+                dd.ellipse((o, o, o + 2 * rr * q, o + 2 * rr * q), fill=f["tlacidlo"])
+                cx, cy = o + rr * q, o + rr * q
+                dd.polygon([(cx - rr * q * 0.3, cy - rr * q * 0.45), (cx - rr * q * 0.3, cy + rr * q * 0.45), (cx + rr * q * 0.5, cy)], fill="#ffffff")
+
+            hladko(img, (x, stred - rr, x + 2 * rr, stred + rr), play)
+            d.text((x + ikona + 12, stred), format_text, font=ff, fill=c["farba_format"], anchor="lm")
+        elif druh == "l":
+            d.text((w // 2, stred), lektor, font=fl, fill=f["text"], anchor="mm")
+        else:
+            d.text((w // 2, stred), k["datum"], font=fd, fill=f["akcent"], anchor="mm")
+        y += int(v * c["riadkovanie"])
+
+    cenovy_label(img, k, sablona)
     return img.convert("RGB")
 
 

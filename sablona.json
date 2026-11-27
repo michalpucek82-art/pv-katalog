@@ -1,24 +1,35 @@
 {
-  "rozmer": [1080, 1080],
+  "rozmer": [
+    1080,
+    1080
+  ],
   "pozadie": {
     "dane": "sablony/dane.png",
     "mzdy": "sablony/mzdy.png",
     "verejna_sprava": "sablony/verejna_sprava.png",
     "skolstvo": "sablony/skolstvo.png",
+    "softskills": "sablony/ine.png",
     "ine": "sablony/ine.png"
   },
   "farby": {
     "pozadie": "#f8f9fa",
     "ziara": "#c6e6f0",
-    "text": "#161616",
+    "text": "#202020",
     "seda": "#6b7075",
     "akcent": "#3aa8cc",
     "tlacidlo": "#56bcd9",
     "stitok_vypln": "#ebf4f7",
     "stitok_okraj": "#9fd3e4",
-    "ciara": "#e3e6e9"
+    "ciara": "#e3e6e9",
+    "iniciala_vypln": "#ddf0f5",
+    "iniciala_text": "#3aa8cc"
   },
-  "logo": {"subor": "logo.png", "x": 108, "y": 100, "sirka": 175},
+  "logo": {
+    "subor": "logo.png",
+    "x": 108,
+    "y": 100,
+    "sirka": 175
+  },
   "pisma": {
     "tucne": "fonty/Montserrat-Bold.ttf",
     "normal": "fonty/Montserrat-Medium.ttf",
@@ -26,24 +37,145 @@
     "zaloha_normal": "C:/Windows/Fonts/arial.ttf"
   },
   "prvky": {
-    "stitok": {"x": 108, "y": 225, "vyska": 48, "velkost": 23},
-    "okruh": {"x": 108, "y": 302, "velkost": 24},
-    "nazov": {"x": 108, "y": 345, "sirka": 864, "max_riadkov": 4, "velkost_max": 62, "velkost_min": 40, "riadkovanie": 1.18},
-    "lektor": {"x": 108, "y": 680, "priemer": 128, "okraj": 7, "text_x": 270, "sirka": 700, "velkost": 30},
-    "ciara": {"y": 872},
-    "datum": {"x": 108, "y": 902, "velkost": 40},
-    "poznamka": {"x": 108, "y": 958, "velkost": 20},
-    "tlacidlo": {"x": 793, "y": 900, "sirka": 179, "vyska": 60, "velkost": 24, "text": "Zistiť viac"}
+    "stitok": {
+      "x": 108,
+      "y": 225,
+      "vyska": 48,
+      "velkost": 23
+    },
+    "okruh": {
+      "x": 108,
+      "y": 302,
+      "velkost": 24
+    },
+    "nazov": {
+      "x": 108,
+      "y": 345,
+      "sirka": 864,
+      "max_riadkov": 4,
+      "velkost_max": 62,
+      "velkost_min": 40,
+      "riadkovanie": 1.18
+    },
+    "lektor": {
+      "x": 108,
+      "y": 680,
+      "priemer": 128,
+      "okraj": 7,
+      "text_x": 270,
+      "sirka": 700,
+      "velkost": 30
+    },
+    "ciara": {
+      "y": 872
+    },
+    "datum": {
+      "x": 108,
+      "y": 902,
+      "velkost": 40
+    },
+    "poznamka": {
+      "x": 108,
+      "y": 958,
+      "velkost": 20
+    },
+    "tlacidlo": {
+      "x": 793,
+      "y": 900,
+      "sirka": 179,
+      "vyska": 60,
+      "velkost": 24,
+      "text": "Zistiť viac"
+    }
+  },
+  "rozlozenie": {
+    "nazov": {
+      "y": 157,
+      "vyska": 308,
+      "sirka": 928,
+      "velkost": 64,
+      "velkost_min": 44,
+      "riadkovanie": 1.18,
+      "skratit_od_znakov": 22
+    },
+    "foto": {
+      "y": 518,
+      "priemer": 300,
+      "okraj": 12
+    },
+    "karta": {
+      "y": 805,
+      "y_bez_lektora": 560,
+      "min_sirka": 497,
+      "max_sirka": 940,
+      "odsadenie_x": 43,
+      "odsadenie_hore": 17,
+      "odsadenie_dole": 19,
+      "velkost_format": 30,
+      "velkost_lektor": 42,
+      "velkost_datum": 54,
+      "riadkovanie": 1.22,
+      "zaoblenie": 32,
+      "okraj": "#cfeaf2",
+      "tien_farba": "#007896",
+      "tien_sila": 30,
+      "farba_format": "#4a4f54"
+    }
+  },
+  "cenovy_label": {
+    "ceny_bez_dph": [
+      20
+    ],
+    "text_male": "bez DPH",
+    "y": 60,
+    "vyska": 106,
+    "velkost": 52,
+    "velkost_male": 25,
+    "medzera": 12,
+    "odsadenie_vlavo": 41,
+    "odsadenie_vpravo": 70,
+    "linka": 5,
+    "farba_zaciatok": "#ffffff",
+    "farba_koniec": "#e3f5fa",
+    "farba_linka": "#00bcdc",
+    "farba_text": "#202020",
+    "farba_male": "#707070",
+    "tien_farba": "#007896",
+    "tien_sila": 40,
+    "tien_posun": 11,
+    "tien_rozmazanie": 16
   },
   "nazvy_okruhov": {
     "dane": "Dane a účtovníctvo",
     "mzdy": "Mzdy a personalistika",
     "verejna_sprava": "Verejná správa",
     "skolstvo": "Školstvo",
+    "softskills": "Líderské zručnosti",
     "ine": ""
   },
-  "vylucit_ak_nazov_obsahuje": ["transparentn", "rovnak", "minimáln", "dávk", "dôchod", "životné minimum"],
-  "prepis_okruhu": {"e-faktúr": "dane"},
+  "vylucit_ak_nazov_obsahuje": [
+    "transparentn",
+    "rovnak",
+    "minimáln",
+    "dávk",
+    "dôchod",
+    "životné minimum",
+    "sociálnych služ",
+    "sociálne služ",
+    "konsolid",
+    "valoriz",
+    "šikan",
+    "bezpečnosť na škol",
+    "minister",
+    "volieb",
+    "voľb"
+  ],
+  "prepis_okruhu": {
+    "e-faktúr": "dane",
+    "lídr": "softskills",
+    "líder ": "softskills",
+    "efektívne porady": "softskills"
+  },
   "texty": {
     "online": "Online školenie",
     "zazitkove": "Zážitkové školenie",

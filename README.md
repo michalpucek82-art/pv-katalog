@@ -13,7 +13,8 @@ Návrh a súvislosti: `PV/FB-Profivzdelavanie/navrhy/mp_META-KATALOG-NAVOD.md`.
 |---|---|
 | `generator.py` | stiahne kurzy, vyrenderuje obrázky, zapíše feed |
 | `sablona.json` | rozmiestnenie textov a fotky, farby okruhov, vylúčené témy, prepis okruhu |
-| `sablony/<okruh>.png` | pozadia 1080 × 1080 od Michala (`dane`, `mzdy`, `verejna_sprava`, `skolstvo`, `ine`); kým chýbajú, použije sa farba |
+| `logo.png` | logo Profivzdelávanie (z webu, priehľadné pozadie) |
+| `sablony/<okruh>.png` | voliteľné vlastné pozadia 1080 × 1080; kým chýbajú, kreslí sa svetlé pozadie s tyrkysovou žiarou v štýle PV bannerov (farby v `sablona.json`, `farby`) |
 | `fonty/` | Montserrat (licencia OFL) |
 | `.github/workflows/katalog.yml` | nočné spustenie a zverejnenie na GitHub Pages |
 
@@ -35,3 +36,12 @@ V repozitári otvoriť súbor (napr. `sablona.json` alebo `sablony/mzdy.png`), i
 ## Meta
 
 Commerce Manager, Katalógy, nový katalóg (E-commerce), **Zdroje dát**, **Dátový feed**, **Plánovaný feed**, URL `feed.csv`, denne, mena EUR. Skupiny produktov podľa `custom_label_0` (`okruh_hlavny_mzdy` …).
+
+## Zrušené termíny (9. 11. 2026)
+
+Termín s `date.state` 2 (web ho ruší, napríklad kurz 11. 11. Fakturácia podľa zákona o DPH) generátor preskočí. Kurz so zrušeným jediným termínom tak z feedu vypadne. `course.state` ostáva pri zrušení 1, preto by ho pôvodná kontrola nevyhodila. Bežný termín má `date.state` 0.
+
+## Cenový label (27. 11. 2026)
+
+Školenie, ktorého vstupenka má cenu bez DPH uvedenú v `sablona.json` → `cenovy_label.ceny_bez_dph` (dnes `[20]`), dostane vpravo hore label „20 € bez DPH“ vysunutý z pravého okraja (biela prechádza do svetlej tyrkysovej, vľavo tenká tyrkysová linka). Schválil Michal 27. 11. (variant C z `PV/FB-Profivzdelavanie/navrhy/mp_akvizicia20_ramik_27-11/`). Ostatné školenia sa nemenia. Vypnutie: `"ceny_bez_dph": []`. Text je len cena z webu, nikdy „zľava“, kým web neukáže pôvodnú cenu.
+
